@@ -81,6 +81,10 @@
       background: #f3f4f6;
       color: #6b7280;
     }
+    .sync-pill.cloud {
+      background: #dcfce7;
+      color: #15803d;
+    }
 
     .actions-row {
       display: flex;
@@ -557,7 +561,7 @@
       </div>
       <div style="display:flex; gap:6px;">
         <button class="btn btn-ghost" id="btnReports" title="Relatórios">📊 Relatórios</button>
-        <button class="btn btn-ghost" id="btnSettings" title="Formato do texto">⚙️ Texto</button>
+        <button class="btn btn-ghost" id="btnSettings" title="Configurações">⚙️</button>
       </div>
     </div>
 
@@ -676,6 +680,21 @@
       <label for="labelBase">Texto para "Base já feita"</label>
       <input type="text" id="labelBase" />
 
+      <hr style="border:none;border-top:1px solid #e5e7eb;margin:16px 0 12px;" />
+      <h2 style="margin:0 0 6px;font-size:1rem;">☁️ Sincronização Online (Supabase)</h2>
+      <div class="hint" style="margin-bottom:8px;">Opcional: cole a URL e a chave <b>anon/publishable</b> do seu projeto Supabase para sincronizar no GitHub Pages entre PC e celular. Ficam salvas só neste navegador (nunca vão para o código).</div>
+
+      <label for="supaUrl">Supabase URL</label>
+      <input type="text" id="supaUrl" placeholder="https://seu-projeto.supabase.co" />
+
+      <label for="supaKey">Supabase Anon / Publishable Key</label>
+      <input type="text" id="supaKey" placeholder="eyJ... ou sb_publishable_..." />
+
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+        <button class="btn" type="button" id="btnTestSupa">🔄 Testar e sincronizar</button>
+        <button class="btn btn-danger-outline" type="button" id="btnClearSupa">Desconectar</button>
+      </div>
+
       <div class="modal-actions" style="justify-content:space-between;">
         <button class="btn btn-danger-outline" id="btnResetDefaults">Restaurar padrão</button>
         <div style="display:flex; gap:8px;">
@@ -691,6 +710,10 @@
   <script>
     const STORAGE_KEY = 'atendimentos_clientes_v1';
     const SETTINGS_KEY = 'atendimentos_settings_v1';
+    const SUPA_CONFIG_KEY = 'atendimentos_supabase_v1';
+    const SUPA_TABLE = 'atendimentos';
+    const DEFAULT_SUPABASE_URL = 'https://rlijyeaqzsiqaurfqcnj.supabase.co';
+    const DEFAULT_SUPABASE_KEY = 'sb_publishable_sMxGQN7_8-ANPbHoQEsAiQ_fs3P6p7G';
 
     // Pastas atuais em C:\Users\ivans\Desktop\TRABALHOS DO DIA (usadas no 1º acesso offline)
     const INITIAL_FOLDERS = [
@@ -712,10 +735,188 @@
     };
 
     let serverMode = false;
+    let supabaseConfig = loadSupaConfig();
+    let supabaseMode = Boolean(supabaseConfig.url && supabaseConfig.key);
     let items = loadItemsLocal();
     let settings = loadSettingsLocal();
     let currentFilter = 'pending';
     let currentReportPeriod = 'daily';
+
+    function loadSupaConfig() {
+      try {
+        const raw = localStorage.getItem(SUPA_CONFIG_KEY);
+        if (!raw) {
+          return {
+            url: DEFAULT_SUPABASE_URL,
+            key: DEFAULT_SUPABASE_KEY
+          };
+        }
+        const parsed = JSON.parse(raw);
+        if (parsed.disabled) return { url: '', key: '' };
+        return {
+          url: (parsed.url || DEFAULT_SUPABASE_URL).trim().replace(/\/+$/, ''),
+          key: (parsed.key || DEFAULT_SUPABASE_KEY).trim()
+        };
+      } catch {
+        return {
+          url: DEFAULT_SUPABASE_URL,
+          key: DEFAULT_SUPABASE_KEY
+        };
+      }
+    }
+
+    function saveSupaConfig(cfg) {
+      const url = (cfg.url || '').trim().replace(/\/+$/, '');
+      const key = (cfg.key || '').trim();
+      supabaseConfig = { url, key };
+      supabaseMode = Boolean(url && key);
+      localStorage.setItem(
+        SUPA_CONFIG_KEY,
+        JSON.stringify({ url, key, disabled: !supabaseMode })
+      );
+      updateSyncBadge();
+    }
+
+    function updateSyncBadge() {
+      const badge = document.getElementById('syncBadge');
+      const btnSync = document.getElementById('btnSync');
+      if (supabaseMode) {
+        badge.textContent = '☁️ Online (Supabase)';
+        badge.className = 'sync-pill cloud';
+        btnSync.style.display = 'inline-flex';
+        btnSync.textContent = '↻ Sincronizar';
+      } else if (serverMode) {
+        badge.textContent = 'Sincronizado com PC';
+        badge.className = 'sync-pill';
+        btnSync.style.display = 'inline-flex';
+        btnSync.textContent = '↻ Atualizar pastas';
+      } else {
+        badge.textContent = 'Modo local';
+        badge.className = 'sync-pill offline';
+        btnSync.style.display = 'none';
+      }
+    }
+
+    function supaHeaders(extra = {}) {
+      const headers = {
+        'apikey': supabaseConfig.key,
+        'Content-Type': 'application/json',
+        ...extra
+      };
+      if (supabaseConfig.key.startsWith('eyJ')) {
+        headers['Authorization'] = `Bearer ${supabaseConfig.key}`;
+      }
+      return headers;
+    }
+
+    function itemToRow(item) {
+      return {
+        id: item.id,
+        name: item.name,
+        service: item.service || null,
+        done: Boolean(item.done),
+        done_at: item.doneAt || null,
+        closed: Boolean(item.closed),
+        closed_at: item.closedAt || null,
+        extended: Boolean(item.extended),
+        extended_at: item.extendedAt || null,
+        created_at: item.createdAt || Date.now(),
+        updated_at: item.updatedAt || Date.now()
+      };
+    }
+
+    function rowToItem(row) {
+      return {
+        id: row.id,
+        name: row.name,
+        service: row.service || null,
+        done: Boolean(row.done),
+        doneAt: row.done_at || null,
+        closed: Boolean(row.closed),
+        closedAt: row.closed_at || null,
+        extended: Boolean(row.extended),
+        extendedAt: row.extended_at || null,
+        createdAt: row.created_at || Date.now(),
+        updatedAt: row.updated_at || Date.now()
+      };
+    }
+
+    async function supaUpsertItem(item) {
+      if (!supabaseMode || !item) return;
+      item.updatedAt = Date.now();
+      try {
+        await fetch(`${supabaseConfig.url}/rest/v1/${SUPA_TABLE}`, {
+          method: 'POST',
+          headers: supaHeaders({ 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
+          body: JSON.stringify([itemToRow(item)])
+        });
+      } catch {}
+    }
+
+    async function supaDeleteItem(id) {
+      if (!supabaseMode || !id) return;
+      try {
+        await fetch(`${supabaseConfig.url}/rest/v1/${SUPA_TABLE}?id=eq.${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          headers: supaHeaders({ 'Prefer': 'return=minimal' })
+        });
+      } catch {}
+    }
+
+    async function supaPushAll() {
+      if (!supabaseMode || items.length === 0) return;
+      try {
+        await fetch(`${supabaseConfig.url}/rest/v1/${SUPA_TABLE}`, {
+          method: 'POST',
+          headers: supaHeaders({ 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
+          body: JSON.stringify(items.map(itemToRow))
+        });
+      } catch {}
+    }
+
+    async function syncFromSupabase(showFeedback = false) {
+      if (!supabaseMode) return false;
+      try {
+        const res = await fetch(`${supabaseConfig.url}/rest/v1/${SUPA_TABLE}?select=*&order=created_at.desc`, {
+          headers: supaHeaders(),
+          cache: 'no-store'
+        });
+        if (!res.ok) {
+          if (showFeedback) showToast('Erro no Supabase. Verifique URL/Chave e o SQL.');
+          return false;
+        }
+        const rows = await res.json();
+        const remoteItems = Array.isArray(rows) ? rows.map(rowToItem) : [];
+
+        // Se o banco ainda estiver vazio e houver itens locais, envia os locais
+        if (remoteItems.length === 0 && items.length > 0) {
+          await supaPushAll();
+          updateSyncBadge();
+          if (showFeedback) showToast('Conectado! Dados locais enviados para a nuvem.');
+          render();
+          return true;
+        }
+
+        // Mescla: remoto vence quando mais recente (updated_at)
+        const mergedMap = new Map();
+        for (const it of items) mergedMap.set(it.id, it);
+        for (const rem of remoteItems) {
+          const loc = mergedMap.get(rem.id);
+          if (!loc || (rem.updatedAt || 0) >= (loc.updatedAt || 0)) {
+            mergedMap.set(rem.id, rem);
+          }
+        }
+        items = Array.from(mergedMap.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+        updateSyncBadge();
+        if (showFeedback) showToast('Sincronizado com Supabase!');
+        render();
+        return true;
+      } catch {
+        if (showFeedback) showToast('Sem conexão com o Supabase.');
+        return false;
+      }
+    }
 
     function loadItemsLocal() {
       try {
@@ -781,11 +982,7 @@
         }
         localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
         localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-
-        const badge = document.getElementById('syncBadge');
-        badge.textContent = 'Sincronizado com PC';
-        badge.classList.remove('offline');
-        document.getElementById('btnSync').style.display = 'inline-flex';
+        updateSyncBadge();
 
         if (showFeedback) {
           showToast(data.added > 0 ? `${data.added} nova(s) pasta(s) encontrada(s)!` : 'Tudo atualizado!');
@@ -840,13 +1037,18 @@
       if (!clean) return false;
       const exists = items.some(i => i.name.toLowerCase() === clean.toLowerCase());
       if (exists) return false;
-      items.unshift({
+      const newItem = {
         id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
         name: clean,
         service: null,
         done: false,
-        createdAt: Date.now()
-      });
+        closed: false,
+        extended: false,
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      };
+      items.unshift(newItem);
+      supaUpsertItem(newItem);
       return true;
     }
 
@@ -854,7 +1056,9 @@
       const item = items.find(i => i.id === id);
       if (!item) return;
       item.service = serviceKey;
+      item.updatedAt = Date.now();
       persistState();
+      supaUpsertItem(item);
       const text = formatMessage(item);
       copyText(text, false);
       showToast('Texto gerado e copiado!');
@@ -866,7 +1070,9 @@
       if (!item) return;
       item.done = !item.done;
       item.doneAt = item.done ? Date.now() : null;
+      item.updatedAt = Date.now();
       persistState();
+      supaUpsertItem(item);
       showToast(item.done ? 'Marcado como concluído!' : 'Voltou para pendentes');
       render();
     }
@@ -917,7 +1123,9 @@
       }
       item.extended = true;
       item.extendedAt = Date.now();
+      item.updatedAt = Date.now();
       persistState();
+      supaUpsertItem(item);
       showToast('Prazo estendido em +24h (máximo atingido).');
       render();
     }
@@ -927,7 +1135,9 @@
       if (!item) return;
       item.closed = !item.closed;
       item.closedAt = item.closed ? Date.now() : null;
+      item.updatedAt = Date.now();
       persistState();
+      supaUpsertItem(item);
       showToast(item.closed ? 'Pedido marcado como fechado!' : 'Tag de fechado removida');
       render();
       if (document.getElementById('modalReports').classList.contains('open')) {
@@ -1012,6 +1222,7 @@
       if (!confirm(`Remover "${item.name}" da lista?`)) return;
       items = items.filter(i => i.id !== id);
       persistState();
+      supaDeleteItem(id);
       render();
     }
 
@@ -1149,7 +1360,13 @@
     }
 
     // Event listeners
-    document.getElementById('btnSync').addEventListener('click', () => syncFromServer(true));
+    document.getElementById('btnSync').addEventListener('click', () => {
+      if (supabaseMode) {
+        syncFromSupabase(true);
+      } else {
+        syncFromServer(true);
+      }
+    });
 
     document.getElementById('btnAdd').addEventListener('click', () => {
       document.getElementById('newFolderName').value = '';
@@ -1245,7 +1462,27 @@
       document.getElementById('labelArt').value = settings.labels.art;
       document.getElementById('labelAlt').value = settings.labels.alt;
       document.getElementById('labelBase').value = settings.labels.base;
+      document.getElementById('supaUrl').value = supabaseConfig.url;
+      document.getElementById('supaKey').value = supabaseConfig.key;
       openModal('modalSettings');
+    });
+
+    document.getElementById('btnTestSupa').addEventListener('click', async () => {
+      const url = document.getElementById('supaUrl').value;
+      const key = document.getElementById('supaKey').value;
+      if (!url.trim() || !key.trim()) {
+        showToast('Preencha a URL e a chave do Supabase.');
+        return;
+      }
+      saveSupaConfig({ url, key });
+      await syncFromSupabase(true);
+    });
+
+    document.getElementById('btnClearSupa').addEventListener('click', () => {
+      saveSupaConfig({ url: '', key: '' });
+      document.getElementById('supaUrl').value = '';
+      document.getElementById('supaKey').value = '';
+      showToast('Supabase desconectado.');
     });
 
     document.getElementById('saveSettingsBtn').addEventListener('click', () => {
@@ -1273,13 +1510,23 @@
       });
     });
 
-    // Inicializa: tenta sincronizar com server.py; se não estiver rodando, usa localStorage
+    // Inicializa: tenta Supabase (online) e server.py (PC local)
+    updateSyncBadge();
     render();
+    if (supabaseMode) {
+      syncFromSupabase(false);
+    }
     syncFromServer(false);
     // Atualiza os contadores de prazo a cada 1 minuto
     setInterval(() => {
       if (!document.querySelector('.modal-backdrop.open')) render();
     }, 60000);
+    // Puxa atualizações da nuvem a cada 25 segundos quando a aba está visível
+    setInterval(() => {
+      if (supabaseMode && document.visibilityState === 'visible' && !document.querySelector('.modal-backdrop.open')) {
+        syncFromSupabase(false);
+      }
+    }, 25000);
   </script>
 </body>
 </html>
