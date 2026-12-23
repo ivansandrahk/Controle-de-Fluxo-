@@ -1,0 +1,84 @@
+{
+  "items": [
+    {
+      "id": "dir_1798036477865_0",
+      "name": "flavio jonas - f280255u1120316383 - 558498999206",
+      "service": null,
+      "done": false,
+      "createdAt": 1798036477859,
+      "existsInFolder": true
+    },
+    {
+      "id": "dir_1798036312549_0",
+      "name": "George júnior 💎 - f280255u1110869645 - 558499837225",
+      "service": null,
+      "done": false,
+      "createdAt": 1798036312540,
+      "existsInFolder": true
+    },
+    {
+      "id": "dir_1798035536723_6",
+      "name": "Kyko Sena - f280255u788530369 - 558499016564",
+      "service": null,
+      "done": false,
+      "createdAt": 1797868313468,
+      "existsInFolder": true
+    },
+    {
+      "id": "dir_1798035536723_5",
+      "name": "Turma do mar",
+      "service": null,
+      "done": false,
+      "createdAt": 1797874311637,
+      "existsInFolder": true
+    },
+    {
+      "id": "dir_1798035536723_4",
+      "name": "Erivan Justino - f280255u1039750527 - 558498066106",
+      "service": null,
+      "done": false,
+      "createdAt": 1797886313835,
+      "existsInFolder": true
+    },
+    {
+      "id": "dir_1798035536723_3",
+      "name": "Ariadny Moreira - f280255u1095337055 - 558488069400",
+      "service": null,
+      "done": false,
+      "createdAt": 1797950428588,
+      "existsInFolder": true
+    },
+    {
+      "id": "dir_1798035536723_2",
+      "name": "Robson Costa - f280255u1083163339 - 558496034006",
+      "service": null,
+      "done": false,
+      "createdAt": 1798030411572,
+      "existsInFolder": true
+    },
+    {
+      "id": "dir_1798035536723_1",
+      "name": "Alexandre - f280255u1033534659 - 558491687110",
+      "service": null,
+      "done": false,
+      "createdAt": 1798033129826,
+      "existsInFolder": true
+    },
+    {
+      "id": "dir_1798035536723_0",
+      "name": "Gleyse ✌︎㋡ - f280255u1007721235 - 558487910717",
+      "service": null,
+      "done": false,
+      "createdAt": 1798035536720,
+      "existsInFolder": true
+    }
+  ],
+  "settings": {
+    "template": "{servico} - {pasta}",
+    "labels": {
+      "art": "Arte nova",
+      "alt": "Alteração",
+      "base": "Base já feita"
+    }
+  }
+}

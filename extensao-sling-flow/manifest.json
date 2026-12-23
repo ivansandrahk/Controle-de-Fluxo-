@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Sling Flow → Trabalhos do Dia",
+  "version": "1.0.0",
+  "description": "Cria pastas de clientes em TRABALHOS DO DIA no formato Nome - Atendimento - WhatsApp direto do Sling Flow.",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://chat.improveup.com.br/*",
+    "http://localhost:8080/*",
+    "http://127.0.0.1:8080/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["https://chat.improveup.com.br/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "Sling Flow → Trabalhos do Dia",
+    "default_popup": "popup.html"
+  }
+}
