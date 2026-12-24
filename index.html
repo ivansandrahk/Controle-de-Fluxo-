@@ -42,6 +42,12 @@
       background: var(--card);
       border-bottom: 1px solid var(--border);
       padding: 14px 16px 10px;
+      transition: transform 0.25s ease;
+      will-change: transform;
+    }
+
+    header.header-hidden {
+      transform: translateY(-100%);
     }
 
     .header-top {
@@ -2066,6 +2072,31 @@
     // Inicializa: tenta Supabase (online) e server.py (PC local)
     updateSyncBadge();
     render();
+
+    // Esconde o cabeçalho ao rolar para baixo e mostra ao rolar para cima
+    (function setupAutoHideHeader() {
+      const hdr = document.querySelector('header');
+      if (!hdr) return;
+      let lastY = window.scrollY || 0;
+      let ticking = false;
+      window.addEventListener('scroll', () => {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(() => {
+          const currentY = window.scrollY || 0;
+          const modalOpen = Boolean(document.querySelector('.modal-backdrop.open'));
+          if (modalOpen || currentY <= 40) {
+            hdr.classList.remove('header-hidden');
+          } else if (currentY > lastY + 8) {
+            hdr.classList.add('header-hidden');
+          } else if (currentY < lastY - 8) {
+            hdr.classList.remove('header-hidden');
+          }
+          lastY = currentY;
+          ticking = false;
+        });
+      }, { passive: true });
+    })();
     if (supabaseMode) {
       syncFromSupabase(false);
     }
