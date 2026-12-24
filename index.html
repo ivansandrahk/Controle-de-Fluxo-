@@ -77,6 +77,139 @@
       background: #e0f2fe;
       color: #0369a1;
     }
+    .view-switcher {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: #e5e7eb;
+      padding: 4px;
+      border-radius: 10px;
+      margin-bottom: 10px;
+    }
+    .view-btn {
+      border: none;
+      background: transparent;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: #4b5563;
+      cursor: pointer;
+    }
+    .view-btn.active {
+      background: #fff;
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+    }
+
+    .trello-wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 14px 12px 90px;
+    }
+    .trello-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .trello-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    @media (min-width: 780px) {
+      .trello-grid {
+        grid-template-columns: repeat(3, 1fr);
+        align-items: start;
+      }
+    }
+    .trello-col {
+      background: #eef2f6;
+      border: 1px solid #dbe2ea;
+      border-radius: 14px;
+      padding: 10px;
+      min-height: 120px;
+    }
+    .trello-col-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      padding: 0 2px;
+    }
+    .trello-col-title {
+      font-size: 0.82rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: #1f2937;
+    }
+    .trello-count {
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: #fff;
+      color: #4b5563;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid #d1d5db;
+    }
+    .trello-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px;
+      margin-bottom: 8px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+    }
+    .trello-card-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 6px;
+      word-break: break-word;
+      line-height: 1.3;
+    }
+    .trello-labels {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-bottom: 6px;
+    }
+    .trello-label {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: #e0f2fe;
+      color: #0369a1;
+    }
+    .trello-card-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 6px;
+    }
+    .trello-move-btn {
+      border: 1px solid #d1d5db;
+      background: #f9fafb;
+      color: #374151;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 4px 7px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .trello-move-btn:active { transform: scale(0.96); }
+    .trello-link {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--primary);
+      text-decoration: none;
+      padding: 4px 6px;
+    }
+
     .sync-pill.offline {
       background: #f3f4f6;
       color: #6b7280;
@@ -565,26 +698,35 @@
       </div>
     </div>
 
-    <div class="actions-row">
-      <button class="btn btn-primary" id="btnSync" style="display:none;">↻ Atualizar pastas</button>
-      <button class="btn btn-primary" id="btnAdd">+ Adicionar</button>
-      <label class="btn" style="cursor:pointer;">
-        📁 Importar pasta
-        <input type="file" id="folderInput" webkitdirectory directory multiple hidden />
-      </label>
-      <button class="btn btn-ghost" id="btnPaste">📋 Colar lista</button>
+    <div class="view-switcher">
+      <button class="view-btn active" id="viewAtendimentos" onclick="switchView('atendimentos')">Atendimentos</button>
+      <button class="view-btn" id="viewTrello" onclick="switchView('trello')">📋 Trello</button>
     </div>
 
-    <input class="search-input" id="searchInput" type="search" placeholder="Buscar pasta / cliente..." />
+    <div id="atendimentosControls">
+      <div class="actions-row">
+        <button class="btn btn-primary" id="btnSync" style="display:none;">↻ Atualizar pastas</button>
+        <button class="btn btn-primary" id="btnAdd">+ Adicionar</button>
+        <label class="btn" style="cursor:pointer;">
+          📁 Importar pasta
+          <input type="file" id="folderInput" webkitdirectory directory multiple hidden />
+        </label>
+        <button class="btn btn-ghost" id="btnPaste">📋 Colar lista</button>
+      </div>
 
-    <div class="tabs">
-      <button class="tab active" data-filter="pending">Pendentes</button>
-      <button class="tab" data-filter="done">Concluídos</button>
-      <button class="tab" data-filter="all">Todos</button>
+      <input class="search-input" id="searchInput" type="search" placeholder="Buscar pasta / cliente..." />
+
+      <div class="tabs">
+        <button class="tab active" data-filter="pending">Pendentes</button>
+        <button class="tab" data-filter="done">Concluídos</button>
+        <button class="tab" data-filter="all">Todos</button>
+      </div>
     </div>
   </header>
 
   <main id="list"></main>
+
+  <section id="trelloView" class="trello-wrap" style="display:none;"></section>
 
   <!-- Modal Adicionar -->
   <div class="modal-backdrop" id="modalAdd">
@@ -695,6 +837,29 @@
         <button class="btn btn-danger-outline" type="button" id="btnClearSupa">Desconectar</button>
       </div>
 
+      <hr style="border:none;border-top:1px solid #e5e7eb;margin:16px 0 12px;" />
+      <h2 style="margin:0 0 6px;font-size:1rem;">📋 Integração Trello</h2>
+      <div class="hint" style="margin-bottom:8px;">Listas usadas: <b>SETOR INICIAL</b>, <b>FICHA / BASE</b> e <b>TESTE</b>. As chaves ficam salvas só neste navegador.</div>
+
+      <label for="trelloKey">Trello API Key</label>
+      <input type="text" id="trelloKey" placeholder="Cole sua API Key do Trello" />
+
+      <label for="trelloToken">Trello Token</label>
+      <input type="text" id="trelloToken" placeholder="Cole seu Token do Trello" />
+
+      <label for="trelloBoard">Link ou ID do Quadro (Board)</label>
+      <input type="text" id="trelloBoard" placeholder="https://trello.com/b/XXXXXXXX/nome-do-quadro" />
+
+      <label style="display:flex;align-items:center;gap:8px;margin-top:10px;color:#111827;">
+        <input type="checkbox" id="trelloAutoCreate" />
+        Criar card em <b>SETOR INICIAL</b> ao adicionar atendimento
+      </label>
+
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+        <button class="btn" type="button" id="btnTestTrello">🔄 Testar e carregar Trello</button>
+        <button class="btn btn-danger-outline" type="button" id="btnClearTrello">Desconectar</button>
+      </div>
+
       <div class="modal-actions" style="justify-content:space-between;">
         <button class="btn btn-danger-outline" id="btnResetDefaults">Restaurar padrão</button>
         <div style="display:flex; gap:8px;">
@@ -712,6 +877,9 @@
     const SETTINGS_KEY = 'atendimentos_settings_v1';
     const SUPA_CONFIG_KEY = 'atendimentos_supabase_v1';
     const SUPA_TABLE = 'atendimentos';
+    const TRELLO_CONFIG_KEY = 'atendimentos_trello_v1';
+    const TRELLO_TARGET_LISTS = ['SETOR INICIAL - FICHA / BASE - TESTE'];
+    const TRELLO_TARGET_LABEL = 'BASE';
     const DEFAULT_SUPABASE_URL = 'https://rlijyeaqzsiqaurfqcnj.supabase.co';
     const DEFAULT_SUPABASE_KEY = 'sb_publishable_sMxGQN7_8-ANPbHoQEsAiQ_fs3P6p7G';
 
@@ -733,6 +901,325 @@
         base: 'Base já feita'
       }
     };
+
+    let currentView = 'atendimentos';
+    let trelloConfig = loadTrelloConfig();
+    let trelloMode = Boolean(trelloConfig.key && trelloConfig.token && trelloConfig.boardId);
+    let trelloLists = [];
+    let trelloCards = [];
+    let trelloLoading = false;
+    let trelloError = '';
+
+    function extractBoardId(raw) {
+      const text = (raw || '').trim();
+      const match = text.match(/trello\.com\/b\/([a-zA-Z0-9]+)/i);
+      return match ? match[1] : text;
+    }
+
+    function loadTrelloConfig() {
+      try {
+        const raw = localStorage.getItem(TRELLO_CONFIG_KEY);
+        if (!raw) return { key: '', token: '', boardRaw: '', boardId: '', autoCreate: false };
+        const p = JSON.parse(raw);
+        return {
+          key: (p.key || '').trim(),
+          token: (p.token || '').trim(),
+          boardRaw: (p.boardRaw || '').trim(),
+          boardId: extractBoardId(p.boardRaw || p.boardId || ''),
+          autoCreate: Boolean(p.autoCreate)
+        };
+      } catch {
+        return { key: '', token: '', boardRaw: '', boardId: '', autoCreate: false };
+      }
+    }
+
+    function saveTrelloConfig(cfg) {
+      const boardRaw = (cfg.boardRaw || '').trim();
+      trelloConfig = {
+        key: (cfg.key || '').trim(),
+        token: (cfg.token || '').trim(),
+        boardRaw,
+        boardId: extractBoardId(boardRaw),
+        autoCreate: Boolean(cfg.autoCreate)
+      };
+      trelloMode = Boolean(trelloConfig.key && trelloConfig.token && trelloConfig.boardId);
+      localStorage.setItem(TRELLO_CONFIG_KEY, JSON.stringify(trelloConfig));
+    }
+
+    function normalizeListName(str) {
+      return (str || '')
+        .toUpperCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function switchView(view) {
+      currentView = view;
+      document.getElementById('viewAtendimentos').classList.toggle('active', view === 'atendimentos');
+      document.getElementById('viewTrello').classList.toggle('active', view === 'trello');
+      document.getElementById('atendimentosControls').style.display = view === 'atendimentos' ? '' : 'none';
+      document.getElementById('list').style.display = view === 'atendimentos' ? '' : 'none';
+      document.getElementById('trelloView').style.display = view === 'trello' ? '' : 'none';
+      if (view === 'trello') {
+        renderTrello();
+        if (trelloMode && trelloLists.length === 0 && !trelloLoading) {
+          fetchTrelloBoard(false);
+        }
+      }
+    }
+
+    function trelloAuthParams() {
+      return `key=${encodeURIComponent(trelloConfig.key)}&token=${encodeURIComponent(trelloConfig.token)}`;
+    }
+
+    async function fetchTrelloBoard(showFeedback = false) {
+      if (!trelloMode) return false;
+      trelloLoading = true;
+      trelloError = '';
+      renderTrello();
+      try {
+        const [listsRes, cardsRes] = await Promise.all([
+          fetch(`https://api.trello.com/1/boards/${encodeURIComponent(trelloConfig.boardId)}/lists?filter=open&${trelloAuthParams()}`),
+          fetch(`https://api.trello.com/1/boards/${encodeURIComponent(trelloConfig.boardId)}/cards?filter=open&${trelloAuthParams()}`)
+        ]);
+        if (!listsRes.ok || !cardsRes.ok) {
+          trelloError = 'Não foi possível acessar o quadro. Verifique API Key, Token e ID/link do quadro.';
+          if (showFeedback) showToast(trelloError);
+          return false;
+        }
+        const allLists = await listsRes.json();
+        const allCards = await cardsRes.json();
+
+        // Prioriza exatamente a lista "SETOR INICIAL - FICHA / BASE - TESTE"
+        const targetNorms = TRELLO_TARGET_LISTS.map(normalizeListName);
+        const matched = allLists.filter(l => targetNorms.includes(normalizeListName(l.name)));
+        trelloLists = matched.length > 0 ? matched : allLists;
+        trelloCards = Array.isArray(allCards) ? allCards : [];
+
+        if (showFeedback) showToast(`Trello conectado! (${trelloCards.length} cards carregados)`);
+        return true;
+      } catch {
+        trelloError = 'Erro de conexão com o Trello.';
+        if (showFeedback) showToast(trelloError);
+        return false;
+      } finally {
+        trelloLoading = false;
+        renderTrello();
+      }
+    }
+
+    async function moveTrelloCard(cardId, targetListId, targetName) {
+      if (!trelloMode) return;
+      try {
+        const res = await fetch(
+          `https://api.trello.com/1/cards/${encodeURIComponent(cardId)}?idList=${encodeURIComponent(targetListId)}&${trelloAuthParams()}`,
+          { method: 'PUT' }
+        );
+        if (!res.ok) {
+          showToast('Erro ao mover card no Trello.');
+          return;
+        }
+        const card = trelloCards.find(c => c.id === cardId);
+        if (card) card.idList = targetListId;
+        showToast(`Card movido para ${targetName}!`);
+        renderTrello();
+      } catch {
+        showToast('Sem conexão com o Trello.');
+      }
+    }
+
+    async function createTrelloCard(name, desc = '', targetListName = 'SETOR INICIAL') {
+      if (!trelloMode) {
+        showToast('Configure o Trello em ⚙️ primeiro.');
+        return null;
+      }
+      try {
+        if (trelloLists.length === 0) {
+          await fetchTrelloBoard(false);
+        }
+        const norm = normalizeListName(targetListName);
+        const targetList =
+          trelloLists.find(l => normalizeListName(l.name) === norm) ||
+          trelloLists[0];
+        if (!targetList) {
+          showToast('Nenhuma lista encontrada no quadro Trello.');
+          return null;
+        }
+        const params = new URLSearchParams({
+          idList: targetList.id,
+          name: name.trim(),
+          desc: desc.trim(),
+          key: trelloConfig.key,
+          token: trelloConfig.token
+        });
+        const res = await fetch(`https://api.trello.com/1/cards?${params.toString()}`, {
+          method: 'POST'
+        });
+        if (!res.ok) {
+          showToast('Erro ao criar card no Trello.');
+          return null;
+        }
+        const card = await res.json();
+        trelloCards.unshift(card);
+        showToast(`Card enviado para ${targetList.name}!`);
+        if (currentView === 'trello') renderTrello();
+        return card;
+      } catch {
+        showToast('Sem conexão com o Trello.');
+        return null;
+      }
+    }
+
+    function importTrelloCardToAtendimento(cardId) {
+      const card = trelloCards.find(c => c.id === cardId);
+      if (!card) return;
+      const name = (card.name || '').trim();
+      if (!name) return;
+      if (addFolderName(name)) {
+        persistState();
+        showToast('Atendimento criado a partir do Trello!');
+        render();
+        renderTrello();
+      } else {
+        showToast('Esse atendimento já existe na lista.');
+      }
+    }
+
+    function sendItemToTrello(id) {
+      const item = items.find(i => i.id === id);
+      if (!item) return;
+      if (!trelloMode) {
+        openSettingsModal();
+        showToast('Configure API Key, Token e Quadro do Trello em ⚙️.');
+        return;
+      }
+      const svcText = item.service ? (settings.labels[item.service] || '') : '';
+      const desc = [
+        svcText ? `Serviço: ${svcText}` : '',
+        item.closed ? 'Status: Pedido fechado' : '',
+        item.done ? 'Atendimento: Concluído' : 'Atendimento: Pendente'
+      ].filter(Boolean).join('\n');
+      createTrelloCard(item.name, desc, 'SETOR INICIAL');
+    }
+
+    async function promptNewTrelloCard(listId, listName) {
+      const title = prompt(`Novo card em "${listName}":`);
+      if (!title || !title.trim()) return;
+      try {
+        const params = new URLSearchParams({
+          idList: listId,
+          name: title.trim(),
+          key: trelloConfig.key,
+          token: trelloConfig.token
+        });
+        const res = await fetch(`https://api.trello.com/1/cards?${params.toString()}`, {
+          method: 'POST'
+        });
+        if (!res.ok) {
+          showToast('Erro ao criar card.');
+          return;
+        }
+        const card = await res.json();
+        trelloCards.unshift(card);
+        showToast(`Card criado em ${listName}!`);
+        renderTrello();
+      } catch {
+        showToast('Sem conexão com o Trello.');
+      }
+    }
+
+    function renderTrello() {
+      const el = document.getElementById('trelloView');
+      if (!el) return;
+
+      if (!trelloMode) {
+        el.innerHTML = `
+          <div class="empty">
+            <strong>Conecte seu quadro do Trello</strong>
+            <p>Configure sua API Key, Token e o link do quadro para gerenciar as listas <b>SETOR INICIAL</b>, <b>FICHA / BASE</b> e <b>TESTE</b> direto aqui.</p>
+            <button class="btn btn-primary" style="margin-top:14px;" onclick="openSettingsModal()">⚙️ Conectar Trello</button>
+          </div>
+        `;
+        return;
+      }
+
+      const toolbar = `
+        <div class="trello-toolbar">
+          <div style="font-size:0.86rem;font-weight:700;color:#374151;">
+            Quadro Trello • ${trelloCards.length} card${trelloCards.length === 1 ? '' : 's'}
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-primary" onclick="fetchTrelloBoard(true)">↻ Atualizar</button>
+            <button class="btn btn-ghost" onclick="openSettingsModal()">⚙️</button>
+          </div>
+        </div>
+      `;
+
+      if (trelloLoading && trelloLists.length === 0) {
+        el.innerHTML = toolbar + `<div class="empty"><strong>Carregando listas e cards...</strong></div>`;
+        return;
+      }
+
+      if (trelloError) {
+        el.innerHTML = toolbar + `<div class="empty"><strong>${escapeHtml(trelloError)}</strong></div>`;
+        return;
+      }
+
+      const targetListIds = new Set(trelloLists.map(l => l.id));
+      const baseLabelNorm = normalizeListName(TRELLO_TARGET_LABEL);
+      const colsHtml = trelloLists.map(listObj => {
+        const cards = trelloCards
+          .filter(c => c.idList === listObj.id)
+          .sort((a, b) => new Date(b.dateLastActivity || 0) - new Date(a.dateLastActivity || 0));
+        return `
+          <div class="trello-col" style="grid-column: 1 / -1;">
+            <div class="trello-col-header">
+              <span class="trello-col-title">${escapeHtml(listObj.name)}</span>
+              <span class="trello-count">${cards.length}</span>
+            </div>
+            ${cards.length === 0 ? `<div class="hint" style="text-align:center;padding:12px 4px;">Sem cards</div>` : cards.map(card => {
+              const hasBaseLabel = (card.labels || []).some(lb => normalizeListName(lb.name) === baseLabelNorm);
+              const alreadyAdded = items.some(i => i.name.toLowerCase() === (card.name || '').trim().toLowerCase());
+              return `
+                <div class="trello-card" style="${hasBaseLabel ? 'border-color:#0ea5e9;background:#f0f9ff;' : ''}">
+                  <div class="trello-card-title">${escapeHtml(card.name)}</div>
+                  <div class="trello-labels">
+                    ${hasBaseLabel ? `<span class="trello-label" style="background:#0ea5e9;color:#fff;">BASE</span>` : ''}
+                    ${(card.labels || []).filter(lb => normalizeListName(lb.name) !== baseLabelNorm).map(lb => `<span class="trello-label">${escapeHtml(lb.name || lb.color || '')}</span>`).join('')}
+                  </div>
+                  ${card.dateLastActivity ? `<div class="hint" style="margin-bottom:4px;">↻ Movimentado: ${new Date(card.dateLastActivity).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</div>` : ''}
+                  <div class="trello-card-actions">
+                    ${alreadyAdded
+                      ? `<span class="trello-label" style="background:#dcfce7;color:#15803d;">✓ Já em Atendimentos</span>`
+                      : `<button class="trello-move-btn" onclick="importTrelloCardToAtendimento('${card.id}')">+ Criar atendimento</button>`
+                    }
+                    ${card.shortUrl ? `<a class="trello-link" href="${escapeHtml(card.shortUrl)}" target="_blank" rel="noopener">↗ Abrir no Trello</a>` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }).join('');
+
+      el.innerHTML = toolbar + `<div class="trello-grid">${colsHtml}</div>`;
+    }
+
+    function openSettingsModal() {
+      document.getElementById('templateInput').value = settings.template;
+      document.getElementById('labelArt').value = settings.labels.art;
+      document.getElementById('labelAlt').value = settings.labels.alt;
+      document.getElementById('labelBase').value = settings.labels.base;
+      document.getElementById('supaUrl').value = supabaseConfig.url;
+      document.getElementById('supaKey').value = supabaseConfig.key;
+      document.getElementById('trelloKey').value = trelloConfig.key;
+      document.getElementById('trelloToken').value = trelloConfig.token;
+      document.getElementById('trelloBoard').value = trelloConfig.boardRaw || trelloConfig.boardId;
+      document.getElementById('trelloAutoCreate').checked = Boolean(trelloConfig.autoCreate);
+      openModal('modalSettings');
+    }
 
     let serverMode = false;
     let supabaseConfig = loadSupaConfig();
@@ -1049,6 +1536,9 @@
       };
       items.unshift(newItem);
       supaUpsertItem(newItem);
+      if (trelloMode && trelloConfig.autoCreate) {
+        createTrelloCard(newItem.name, 'Criado automaticamente pelo Gerenciador de Atendimentos.', 'SETOR INICIAL');
+      }
       return true;
     }
 
@@ -1340,9 +1830,14 @@
             ` : ''}
 
             <div class="card-footer">
-              <button class="btn ${item.done ? '' : 'btn-success'}" onclick="toggleDone('${item.id}')">
-                ${item.done ? '↩ Reabrir' : '✓ Concluir'}
-              </button>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button class="btn ${item.done ? '' : 'btn-success'}" onclick="toggleDone('${item.id}')">
+                  ${item.done ? '↩ Reabrir' : '✓ Concluir'}
+                </button>
+                <button class="btn" onclick="sendItemToTrello('${item.id}')" title="Enviar card para SETOR INICIAL no Trello">
+                  → Trello
+                </button>
+              </div>
               <button class="btn btn-danger-outline" onclick="deleteItem('${item.id}')" title="Remover">🗑</button>
             </div>
           </article>
@@ -1457,14 +1952,35 @@
       });
     });
 
-    document.getElementById('btnSettings').addEventListener('click', () => {
-      document.getElementById('templateInput').value = settings.template;
-      document.getElementById('labelArt').value = settings.labels.art;
-      document.getElementById('labelAlt').value = settings.labels.alt;
-      document.getElementById('labelBase').value = settings.labels.base;
-      document.getElementById('supaUrl').value = supabaseConfig.url;
-      document.getElementById('supaKey').value = supabaseConfig.key;
-      openModal('modalSettings');
+    document.getElementById('btnSettings').addEventListener('click', openSettingsModal);
+
+    document.getElementById('btnTestTrello').addEventListener('click', async () => {
+      const key = document.getElementById('trelloKey').value;
+      const token = document.getElementById('trelloToken').value;
+      const boardRaw = document.getElementById('trelloBoard').value;
+      const autoCreate = document.getElementById('trelloAutoCreate').checked;
+      if (!key.trim() || !token.trim() || !boardRaw.trim()) {
+        showToast('Preencha API Key, Token e Link/ID do quadro.');
+        return;
+      }
+      saveTrelloConfig({ key, token, boardRaw, autoCreate });
+      const ok = await fetchTrelloBoard(true);
+      if (ok) {
+        closeModal('modalSettings');
+        switchView('trello');
+      }
+    });
+
+    document.getElementById('btnClearTrello').addEventListener('click', () => {
+      saveTrelloConfig({ key: '', token: '', boardRaw: '', autoCreate: false });
+      trelloLists = [];
+      trelloCards = [];
+      document.getElementById('trelloKey').value = '';
+      document.getElementById('trelloToken').value = '';
+      document.getElementById('trelloBoard').value = '';
+      document.getElementById('trelloAutoCreate').checked = false;
+      renderTrello();
+      showToast('Trello desconectado.');
     });
 
     document.getElementById('btnTestSupa').addEventListener('click', async () => {
