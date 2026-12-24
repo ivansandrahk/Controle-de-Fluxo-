@@ -980,31 +980,45 @@
       trelloError = '';
       renderTrello();
       try {
-        const [listsRes, cardsRes] = await Promise.all([
-          fetch(`https://api.trello.com/1/boards/${encodeURIComponent(trelloConfig.boardId)}/lists?filter=open&${trelloAuthParams()}`),
-          fetch(`https://api.trello.com/1/boards/${encodeURIComponent(trelloConfig.boardId)}/cards?filter=open&${trelloAuthParams()}`)
-        ]);
-        if (!listsRes.ok || !cardsRes.ok) {
-          const badRes = !listsRes.ok ? listsRes : cardsRes;
-          const errText = (await badRes.text().catch(() => '')).trim().slice(0, 120);
-          if (badRes.status === 401) {
+        // 1. Busca apenas as listas (id e name) — bem leve e rápido
+        const listsRes = await fetch(
+          `https://api.trello.com/1/boards/${encodeURIComponent(trelloConfig.boardId)}/lists?filter=open&fields=id,name&${trelloAuthParams()}`
+        );
+        if (!listsRes.ok) {
+          const errText = (await listsRes.text().catch(() => '')).trim().slice(0, 120);
+          if (listsRes.status === 401) {
             trelloError = `Erro 401 (não autorizado): ${errText || 'verifique se colou a API Key (não o Segredo/Secret) e o Token válido.'}`;
-          } else if (badRes.status === 404) {
+          } else if (listsRes.status === 404) {
             trelloError = `Erro 404 (quadro não encontrado): verifique o link ou ID do quadro ("${trelloConfig.boardId}").`;
           } else {
-            trelloError = `Erro ${badRes.status} no Trello: ${errText || 'verifique API Key, Token e ID/link do quadro.'}`;
+            trelloError = `Erro ${listsRes.status} no Trello: ${errText || 'verifique API Key, Token e ID/link do quadro.'}`;
           }
           if (showFeedback) showToast(trelloError);
           return false;
         }
         const allLists = await listsRes.json();
-        const allCards = await cardsRes.json();
 
         // Prioriza exatamente a lista "SETOR INICIAL - FICHA / BASE - TESTE"
         const targetNorms = TRELLO_TARGET_LISTS.map(normalizeListName);
         const matched = allLists.filter(l => targetNorms.includes(normalizeListName(l.name)));
-        trelloLists = matched.length > 0 ? matched : allLists;
-        trelloCards = Array.isArray(allCards) ? allCards : [];
+        trelloLists = matched.length > 0 ? matched : allLists.slice(0, 3);
+
+        // 2. Busca cards APENAS das listas alvo (evita erro 403 "Too many checklists" em quadros grandes)
+        const cardFields = 'id,name,idList,labels,shortUrl,dateLastActivity,due,idMembers';
+        const cardsResponses = await Promise.all(
+          trelloLists.map(l =>
+            fetch(`https://api.trello.com/1/lists/${encodeURIComponent(l.id)}/cards?fields=${cardFields}&${trelloAuthParams()}`)
+          )
+        );
+        const failedCardRes = cardsResponses.find(r => !r.ok);
+        if (failedCardRes) {
+          const errText = (await failedCardRes.text().catch(() => '')).trim().slice(0, 120);
+          trelloError = `Erro ${failedCardRes.status} ao carregar cards: ${errText || 'tente novamente.'}`;
+          if (showFeedback) showToast(trelloError);
+          return false;
+        }
+        const cardsArrays = await Promise.all(cardsResponses.map(r => r.json()));
+        trelloCards = cardsArrays.flat();
 
         if (showFeedback) showToast(`Trello conectado! (${trelloCards.length} cards carregados)`);
         return true;
