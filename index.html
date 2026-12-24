@@ -985,7 +985,15 @@
           fetch(`https://api.trello.com/1/boards/${encodeURIComponent(trelloConfig.boardId)}/cards?filter=open&${trelloAuthParams()}`)
         ]);
         if (!listsRes.ok || !cardsRes.ok) {
-          trelloError = 'Não foi possível acessar o quadro. Verifique API Key, Token e ID/link do quadro.';
+          const badRes = !listsRes.ok ? listsRes : cardsRes;
+          const errText = (await badRes.text().catch(() => '')).trim().slice(0, 120);
+          if (badRes.status === 401) {
+            trelloError = `Erro 401 (não autorizado): ${errText || 'verifique se colou a API Key (não o Segredo/Secret) e o Token válido.'}`;
+          } else if (badRes.status === 404) {
+            trelloError = `Erro 404 (quadro não encontrado): verifique o link ou ID do quadro ("${trelloConfig.boardId}").`;
+          } else {
+            trelloError = `Erro ${badRes.status} no Trello: ${errText || 'verifique API Key, Token e ID/link do quadro.'}`;
+          }
           if (showFeedback) showToast(trelloError);
           return false;
         }
