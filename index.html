@@ -77,6 +77,15 @@
       background: #e0f2fe;
       color: #0369a1;
     }
+    .sync-pill.offline {
+      background: #f3f4f6;
+      color: #6b7280;
+    }
+    .sync-pill.cloud {
+      background: #dcfce7;
+      color: #15803d;
+    }
+
     .view-switcher {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -208,15 +217,6 @@
       color: var(--primary);
       text-decoration: none;
       padding: 4px 6px;
-    }
-
-    .sync-pill.offline {
-      background: #f3f4f6;
-      color: #6b7280;
-    }
-    .sync-pill.cloud {
-      background: #dcfce7;
-      color: #15803d;
     }
 
     .actions-row {
@@ -456,9 +456,7 @@
       border-radius: 10px;
       background: #fff;
     }
-    .report-row-info {
-      min-width: 0;
-    }
+    .report-row-info { min-width: 0; }
     .report-row-name {
       font-size: 0.88rem;
       font-weight: 700;
@@ -796,7 +794,7 @@
           <strong id="kpiAlt">0</strong>Alteração
         </div>
         <div class="type-pill svc-base">
-          <strong id="kpiBase">0</strong>Base já feita
+          <strong id="kpiBase">0</strong>Base
         </div>
       </div>
 
@@ -819,7 +817,7 @@
       <label for="labelAlt">Texto para "Alteração"</label>
       <input type="text" id="labelAlt" />
 
-      <label for="labelBase">Texto para "Base já feita"</label>
+      <label for="labelBase">Texto para "Base"</label>
       <input type="text" id="labelBase" />
 
       <hr style="border:none;border-top:1px solid #e5e7eb;margin:16px 0 12px;" />
@@ -903,7 +901,7 @@
       labels: {
         art: 'Arte nova',
         alt: 'Alteração',
-        base: 'Base já feita'
+        base: 'Base'
       }
     };
 
@@ -1454,10 +1452,12 @@
         const raw = localStorage.getItem(SETTINGS_KEY);
         if (!raw) return structuredClone(DEFAULT_SETTINGS);
         const parsed = JSON.parse(raw);
+        const labels = { ...DEFAULT_SETTINGS.labels, ...(parsed.labels || {}) };
+        if (labels.base === 'Base já feita') labels.base = 'Base';
         return {
           ...DEFAULT_SETTINGS,
           ...parsed,
-          labels: { ...DEFAULT_SETTINGS.labels, ...(parsed.labels || {}) }
+          labels
         };
       } catch {
         return structuredClone(DEFAULT_SETTINGS);
@@ -1576,13 +1576,20 @@
       const item = items.find(i => i.id === id);
       if (!item) return;
       item.service = serviceKey;
+      if (serviceKey === 'base') {
+        item.closed = true;
+        item.closedAt = item.closedAt || Date.now();
+      }
       item.updatedAt = Date.now();
       persistState();
       supaUpsertItem(item);
       const text = formatMessage(item);
       copyText(text, false);
-      showToast('Texto gerado e copiado!');
+      showToast(serviceKey === 'base' ? 'Texto "Base" copiado e pedido marcado como Fechado!' : 'Texto gerado e copiado!');
       render();
+      if (document.getElementById('modalReports').classList.contains('open')) {
+        renderReports();
+      }
     }
 
     function toggleDone(id) {
@@ -1845,7 +1852,7 @@
                 Alteração
               </button>
               <button class="svc-btn svc-base ${item.service === 'base' ? 'selected' : ''}" onclick="selectService('${item.id}', 'base')">
-                Base já feita
+                Base
               </button>
             </div>
 
