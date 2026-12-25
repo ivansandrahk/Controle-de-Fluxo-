@@ -477,13 +477,122 @@ function formatMessage(item) {
   return settings.template.replaceAll('{servico}', svcLabel).replaceAll('{pasta}', item.name);
 }
 
+const _holidayCache = new Map();
+
+function computeEasterDate(year) {
+  // Algoritmo gregoriano anônimo para Páscoa
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31); // 1-12
+  const day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(year, month - 1, day);
+}
+
+function toYMD(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function addDays(date, days) {
+  const copy = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  copy.setDate(copy.getDate() + days);
+  return copy;
+}
+
+function getBrazilianHolidays(year) {
+  if (_holidayCache.has(year)) return _holidayCache.get(year);
+  const set = new Set([
+    `${year}-01-01`, // Confraternização Universal
+    `${year}-04-21`, // Tiradentes
+    `${year}-05-01`, // Dia do Trabalho
+    `${year}-09-07`, // Independência do Brasil
+    `${year}-10-12`, // Nossa Senhora Aparecida
+    `${year}-11-02`, // Finados
+    `${year}-11-15`, // Proclamação da República
+    `${year}-11-20`, // Consciência Negra
+    `${year}-12-25`  // Natal
+  ]);
+  const easter = computeEasterDate(year);
+  set.add(toYMD(addDays(easter, -48))); // Segunda de Carnaval
+  set.add(toYMD(addDays(easter, -47))); // Terça de Carnaval
+  set.add(toYMD(addDays(easter, -2)));  // Sexta-feira Santa
+  set.add(toYMD(addDays(easter, 60)));  // Corpus Christi
+  _holidayCache.set(year, set);
+  return set;
+}
+
+function isBusinessDay(date) {
+  const dow = date.getDay();
+  if (dow === 0 || dow === 6) return false; // domingo ou sábado
+  return !getBrazilianHolidays(date.getFullYear()).has(toYMD(date));
+}
+
+function getBusinessMsBetween(fromMs, toMs) {
+  if (fromMs === toMs) return 0;
+  const sign = toMs > fromMs ? 1 : -1;
+  let start = Math.min(fromMs, toMs);
+  const end = Math.max(fromMs, toMs);
+  let total = 0;
+  let cursor = new Date(start);
+  let safety = 0;
+
+  while (start < end && safety < 4000) {
+    safety++;
+    const nextDay = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1).getTime();
+    const segmentEnd = Math.min(end, nextDay);
+    if (isBusinessDay(cursor)) {
+      total += (segmentEnd - start);
+    }
+    start = segmentEnd;
+    cursor = new Date(start);
+  }
+  return sign * total;
+}
+
 function getDeadlineMs(item) {
   const start = item.createdAt || Date.now();
-  return start + (BASE_DEADLINE_HOURS + (item.extended ? MAX_EXTEND_HOURS : 0)) * HOUR_MS;
+  const targetMs = (BASE_DEADLINE_HOURS + (item.extended ? MAX_EXTEND_HOURS : 0)) * HOUR_MS;
+  let remaining = targetMs;
+  let cursor = start;
+  let safety = 0;
+
+  while (remaining > 0 && safety < 4000) {
+    safety++;
+    const d = new Date(cursor);
+    const nextDay = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+    if (isBusinessDay(d)) {
+      const availableToday = nextDay - cursor;
+      if (remaining <= availableToday) {
+        return cursor + remaining;
+      }
+      remaining -= availableToday;
+    }
+    cursor = nextDay;
+  }
+  return cursor;
+}
+
+function getRemainingBusinessMs(item) {
+  const start = item.createdAt || Date.now();
+  const allowedMs = (BASE_DEADLINE_HOURS + (item.extended ? MAX_EXTEND_HOURS : 0)) * HOUR_MS;
+  const elapsedBusinessMs = getBusinessMsBetween(start, Date.now());
+  return allowedMs - elapsedBusinessMs;
 }
 
 function isLate(item) {
-  return !item.done && getDeadlineMs(item) < Date.now();
+  return !item.done && getRemainingBusinessMs(item) < 0;
 }
 
 function formatDurationCompact(ms) {
@@ -501,14 +610,19 @@ function formatDurationCompact(ms) {
 
 function getDeadlineBadgeInfo(item) {
   if (item.done) return { text: '⏱ Encerrado', cls: 'done' };
-  const remaining = getDeadlineMs(item) - Date.now();
-  if (remaining < 0) return { text: `⏱ Atrasado ${formatDurationCompact(remaining)}`, cls: 'late' };
-  if (remaining <= 12 * HOUR_MS) return { text: `⏱ ${formatDurationCompact(remaining)} restantes`, cls: 'warn' };
-  return { text: `⏱ ${formatDurationCompact(remaining)} restantes`, cls: '' };
+  const remaining = getRemainingBusinessMs(item);
+  const paused = !isBusinessDay(new Date());
+  if (remaining < 0) {
+    return { text: `⏱ Atrasado ${formatDurationCompact(remaining)}${paused ? ' (pausado)' : ''}`, cls: 'late' };
+  }
+  if (remaining <= 12 * HOUR_MS) {
+    return { text: `⏱ ${formatDurationCompact(remaining)} úteis${paused ? ' • pausado' : ''}`, cls: 'warn' };
+  }
+  return { text: `⏱ ${formatDurationCompact(remaining)} úteis${paused ? ' • pausado' : ''}`, cls: '' };
 }
 
 /* ── Actions ── */
-function addFolderName(name) {
+function addFolderName(name, thumbnailUrl = null) {
   const clean = name.trim();
   if (!clean) return false;
   if (items.some(i => i.name.toLowerCase() === clean.toLowerCase())) return false;
@@ -519,6 +633,7 @@ function addFolderName(name) {
     done: false,
     closed: false,
     extended: false,
+    thumbnailUrl: thumbnailUrl || null,
     createdAt: Date.now(),
     updatedAt: Date.now()
   };
@@ -864,6 +979,14 @@ function trelloAuthParams() {
   return `key=${encodeURIComponent(trelloConfig.key)}&token=${encodeURIComponent(trelloConfig.token)}`;
 }
 
+function getTrelloCoverUrl(card) {
+  const cover = card && card.cover;
+  if (!cover || !Array.isArray(cover.scaled) || cover.scaled.length === 0) return null;
+  const sorted = cover.scaled.slice().sort((a, b) => (a.width || 0) - (b.width || 0));
+  const medium = sorted.find(img => (img.width || 0) >= 280) || sorted[sorted.length - 1];
+  return (medium && medium.url) || null;
+}
+
 async function fetchTrelloBoard(showFeedback = false) {
   if (!trelloMode) return false;
   trelloLoading = true;
@@ -887,7 +1010,7 @@ async function fetchTrelloBoard(showFeedback = false) {
       trelloLists = matched.length > 0 ? matched : allLists.slice(0, 3);
     }
 
-    const cardFields = 'id,name,idList,labels,shortUrl,dateLastActivity,due,idMembers';
+    const cardFields = 'id,name,idList,labels,shortUrl,dateLastActivity,due,idMembers,cover';
     const resps = await Promise.all(
       trelloLists.map(l => fetch(`https://api.trello.com/1/lists/${encodeURIComponent(l.id)}/cards?fields=${cardFields}&${trelloAuthParams()}`))
     );
@@ -958,9 +1081,10 @@ function sendItemToTrello(id) {
 function importTrelloCardToAtendimento(cardId) {
   const card = trelloCards.find(c => c.id === cardId);
   if (!card) return;
-  if (addFolderName(card.name)) {
+  const coverUrl = getTrelloCoverUrl(card);
+  if (addFolderName(card.name, coverUrl)) {
     persistState();
-    showToast('Atendimento criado do Trello!');
+    showToast(coverUrl ? 'Atendimento criado com a capa do Trello!' : 'Atendimento criado do Trello!');
     render();
     renderTrello();
   } else {
@@ -1011,9 +1135,17 @@ function renderTrello() {
         ${cards.length === 0 ? `<div class="hint" style="text-align:center;padding:12px;">Sem cards</div>` : cards.map(card => {
           const isBase = (card.labels || []).some(lb => normalizeText(lb.name) === baseNorm);
           const exists = items.some(i => i.name.toLowerCase() === (card.name || '').trim().toLowerCase());
+          const coverUrl = getTrelloCoverUrl(card);
           return `
             <div class="trello-card ${isBase ? 'is-base' : ''}">
-              <div class="trello-card-title">${escapeHtml(card.name)}</div>
+              <div class="card-title-row" style="margin-bottom:6px;">
+                ${coverUrl ? `
+                  <a class="client-thumb-link" href="${escapeHtml(coverUrl)}" target="_blank" rel="noopener" title="Abrir capa do card">
+                    <img class="client-thumb" src="${escapeHtml(coverUrl)}" alt="${escapeHtml(card.name)}" loading="lazy" />
+                  </a>
+                ` : ''}
+                <div class="trello-card-title" style="margin-bottom:0;">${escapeHtml(card.name)}</div>
+              </div>
               <div class="trello-labels">
                 ${isBase ? `<span class="trello-label base">BASE</span>` : ''}
                 ${(card.labels || []).filter(lb => normalizeText(lb.name) !== baseNorm).map(lb => `<span class="trello-label">${escapeHtml(lb.name || lb.color || '')}</span>`).join('')}
