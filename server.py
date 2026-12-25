@@ -2,6 +2,7 @@ import json
 import os
 import re
 import socket
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -18,12 +19,22 @@ DATA_FILE = BASE_DIR / "dados.json"
 CLIENTS_DIR = Path(r"C:\Users\ivans\Desktop\TRABALHOS DO DIA")
 PORT = int(os.environ.get("PORT", "8080"))
 
+# Sincronização online com o Supabase (usada pelo app no GitHub Pages e celular)
+SUPABASE_URL = os.environ.get(
+    "SUPABASE_URL", "https://rlijyeaqzsiqaurfqcnj.supabase.co"
+).rstrip("/")
+SUPABASE_KEY = os.environ.get(
+    "SUPABASE_KEY", "sb_publishable_sMxGQN7_8-ANPbHoQEsAiQ_fs3P6p7G"
+)
+SUPABASE_TABLE = "atendimentos"
+_sync_lock = threading.Lock()
+
 DEFAULT_SETTINGS = {
     "template": "{servico} - {pasta}",
     "labels": {
         "art": "Arte nova",
         "alt": "Alteração",
-        "base": "Base já feita",
+        "base": "Base",
     },
 }
 
@@ -161,6 +172,24 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(content)
             return
 
+        static_map = {
+            "/styles.css": ("styles.css", "text/css; charset=utf-8"),
+            "/app.js": ("app.js", "application/javascript; charset=utf-8"),
+            "/enhancements.js": ("enhancements.js", "application/javascript; charset=utf-8"),
+        }
+        if parsed.path in static_map:
+            fname, ctype = static_map[parsed.path]
+            fpath = BASE_DIR / fname
+            if fpath.exists():
+                content = fpath.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(content)))
+                self.end_headers()
+                self.wfile.write(content)
+                return
+
         if parsed.path == "/api/health":
             self._send_json(
                 {
@@ -223,12 +252,14 @@ class Handler(BaseHTTPRequestHandler):
             data = load_data()
             data, _ = sync_folders_into_data(data)
             save_data(data)
+            pushed = sync_new_folders_to_supabase(verbose=True)
 
             self._send_json(
                 {
                     "ok": True,
                     "created": created,
                     "folderName": final_name,
+                    "supabaseSynced": pushed,
                     "items": data["items"],
                 }
             )
@@ -282,6 +313,7 @@ class Handler(BaseHTTPRequestHandler):
             data = load_data()
             data, _ = sync_folders_into_data(data)
             save_data(data)
+            pushed = sync_new_folders_to_supabase(verbose=True)
 
             self._send_json(
                 {
@@ -290,6 +322,7 @@ class Handler(BaseHTTPRequestHandler):
                     "folderName": final_name,
                     "briefingPath": str(briefing_path),
                     "promptText": prompt_text,
+                    "supabaseSynced": pushed,
                     "conversationCreated": conv_result.get("created", False),
                     "conversationId": conv_result.get("conversationId"),
                     "conversationError": conv_result.get("error"),
@@ -433,17 +466,118 @@ def try_create_antigravity_conversation(title: str, prompt_text: str) -> dict:
         return {"created": False, "error": str(exc)}
 
 
+def _supa_headers(extra: dict | None = None) -> dict:
+    headers = {
+        "apikey": SUPABASE_KEY,
+        "Content-Type": "application/json",
+    }
+    if SUPABASE_KEY.startswith("eyJ"):
+        headers["Authorization"] = f"Bearer {SUPABASE_KEY}"
+    if extra:
+        headers.update(extra)
+    return headers
+
+
+def sync_new_folders_to_supabase(verbose: bool = False) -> int:
+    """Envia automaticamente para o Supabase apenas pastas novas (sem sobrescrever status)."""
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        return 0
+    if not _sync_lock.acquire(blocking=False):
+        return 0
+    try:
+        folders = list_client_folders()
+        if not folders:
+            return 0
+
+        # Busca os nomes já existentes no Supabase para não duplicar nem sobrescrever status
+        get_url = f"{SUPABASE_URL}/rest/v1/{SUPABASE_TABLE}?select=id,name"
+        req = urllib.request.Request(get_url, headers=_supa_headers(), method="GET")
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            remote_rows = json.loads(resp.read().decode("utf-8"))
+        remote_names = {str(r.get("name", "")).strip().lower() for r in remote_rows if r.get("name")}
+
+        now_ms = int(time.time() * 1000)
+        new_rows = []
+        for idx, f in enumerate(folders):
+            name = f["name"].strip()
+            if not name or name.lower() in remote_names:
+                continue
+            created_ms = int(f["mtime"] * 1000) if f.get("mtime") else now_ms
+            new_rows.append(
+                {
+                    "id": f"dir_{now_ms}_{idx}_{abs(hash(name)) % 10000}",
+                    "name": name,
+                    "service": None,
+                    "done": False,
+                    "done_at": None,
+                    "closed": False,
+                    "closed_at": None,
+                    "extended": False,
+                    "extended_at": None,
+                    "created_at": created_ms,
+                    "updated_at": now_ms,
+                }
+            )
+
+        if not new_rows:
+            return 0
+
+        post_url = f"{SUPABASE_URL}/rest/v1/{SUPABASE_TABLE}"
+        post_req = urllib.request.Request(
+            post_url,
+            data=json.dumps(new_rows, ensure_ascii=False).encode("utf-8"),
+            headers=_supa_headers({"Prefer": "resolution=merge-duplicates,return=minimal"}),
+            method="POST",
+        )
+        with urllib.request.urlopen(post_req, timeout=10):
+            pass
+
+        if verbose:
+            for r in new_rows:
+                print(f"  [SUPABASE] Nova pasta sincronizada: {r['name']}")
+        return len(new_rows)
+    except Exception as exc:
+        if verbose:
+            print(f"  [SUPABASE] Aviso ao sincronizar: {exc}")
+        return 0
+    finally:
+        _sync_lock.release()
+
+
+def folder_watcher_loop():
+    """Monitora TRABALHOS DO DIA a cada 5s e envia pastas novas para o Supabase."""
+    while True:
+        try:
+            data = load_data()
+            data, added_local = sync_folders_into_data(data)
+            if added_local > 0:
+                save_data(data)
+            sync_new_folders_to_supabase(verbose=True)
+        except Exception as exc:
+            print(f"  [WATCHER] Erro: {exc}")
+        time.sleep(5)
+
+
 def main():
     ip = get_local_ip()
-    print("=" * 56)
+    print("=" * 60)
     print("  GERENCIADOR DE ATENDIMENTOS - RODANDO")
-    print("=" * 56)
-    print(f"  Pasta lida:  {CLIENTS_DIR}")
-    print(f"  No PC:       http://localhost:{PORT}")
-    print(f"  No celular:  http://{ip}:{PORT}")
-    print("  (O celular precisa estar no mesmo Wi-Fi do PC)")
+    print("=" * 60)
+    print(f"  Pasta lida:   {CLIENTS_DIR}")
+    print(f"  No PC:        http://localhost:{PORT}")
+    print(f"  No celular:   http://{ip}:{PORT}")
+    print(f"  Supabase:     {SUPABASE_URL}")
+    print("  Monitoramento automático ativo (a cada 5 segundos).")
     print("  Pressione Ctrl+C para encerrar.")
-    print("=" * 56)
+    print("=" * 60)
+
+    # Sincronização inicial + thread de monitoramento contínuo
+    pushed = sync_new_folders_to_supabase(verbose=True)
+    if pushed == 0:
+        print("  [SUPABASE] Todas as pastas atuais já estão sincronizadas.")
+
+    watcher = threading.Thread(target=folder_watcher_loop, daemon=True)
+    watcher.start()
 
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     try:
