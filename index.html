@@ -1,78 +1,123 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Gerenciador de Atendimentos</title>
+  <title>Trabalhos do Dia • Kravio Edition</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header>
-    <div class="header-top">
+  <!-- Botão flutuante superior (substitui a barra fixa pesada) -->
+  <div class="floating-dock" id="floatingDock">
+    <button class="dock-btn dock-menu" id="btnDockMenu" type="button" aria-expanded="false" aria-controls="menuDrawer">
+      <span class="online-dot" id="onlineDot" title="Status de sincronização"></span>
+      <span>☰ MENU</span>
+      <span class="dock-badge" id="dockPendingCount">0</span>
+    </button>
+    <button class="dock-btn dock-add" id="btnQuickAdd" type="button" title="Novo atendimento">＋</button>
+  </div>
+
+  <!-- Painel de controle retrátil (abre ao clicar no botão flutuante) -->
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="menu-drawer" id="menuDrawer" aria-hidden="true">
+    <div class="drawer-head">
       <div>
-        <h1>Trabalhos do Dia</h1>
-        <div class="stats">
-          <span id="stats">0 pendentes • 0 concluídos</span>
-          <span class="sync-pill offline" id="syncBadge">Modo local</span>
-        </div>
+        <div class="drawer-eyebrow">TRABALHOS DO DIA</div>
+        <h2 class="drawer-title">Central de Atendimentos</h2>
+        <div class="drawer-sync" id="syncBadge">Modo local</div>
       </div>
-      <div style="display:flex; gap:6px;">
-        <button class="btn btn-ghost" id="btnReports" title="Relatórios">📊 Relatórios</button>
-        <button class="btn btn-ghost" id="btnSettings" title="Configurações">⚙️</button>
+      <button class="icon-close" id="btnCloseDrawer" type="button" aria-label="Fechar menu">✕</button>
+    </div>
+
+    <!-- Resumo rápido -->
+    <div class="mini-stats">
+      <div class="mini-stat lime">
+        <strong id="statPending">0</strong>
+        <span>Pendentes</span>
+      </div>
+      <div class="mini-stat lilac">
+        <strong id="statDone">0</strong>
+        <span>Concluídos</span>
+      </div>
+      <div class="mini-stat pink">
+        <strong id="statClosed">0</strong>
+        <span>Fechados</span>
+      </div>
+      <div class="mini-stat butter">
+        <strong id="statLate">0</strong>
+        <span>Atrasados</span>
       </div>
     </div>
 
-    <div class="view-switcher" role="tablist" aria-label="Área de trabalho">
-      <button class="view-btn active" id="viewAtendimentos" role="tab" aria-selected="true" onclick="switchView('atendimentos')">Atendimentos</button>
-      <button class="view-btn" id="viewTrello" role="tab" aria-selected="false" onclick="switchView('trello')">▤ Trello</button>
+    <!-- Alternador Atendimentos / Trello -->
+    <div class="switcher">
+      <button class="switch-btn active" id="viewAtendimentos" type="button" onclick="switchView('atendimentos')">Atendimentos</button>
+      <button class="switch-btn" id="viewTrello" type="button" onclick="switchView('trello')">Trello</button>
     </div>
 
-    <div id="atendimentosControls">
-      <div class="actions-row primary-actions">
-        <button class="btn btn-primary" id="btnSync" style="display:none;">↻ Atualizar pastas</button>
-        <button class="btn btn-primary" id="btnAdd">＋ Novo atendimento</button>
-        <button class="btn btn-ghost more-trigger" id="btnMoreActions" type="button" aria-expanded="false" aria-controls="moreActions">••• Mais ações</button>
-      </div>
-      <div class="more-actions-panel" id="moreActions" hidden>
-        <label class="btn" style="cursor:pointer;">
-          📁 Importar pasta
-          <input type="file" id="folderInput" webkitdirectory directory multiple hidden />
-        </label>
-        <button class="btn btn-ghost" id="btnPaste">📋 Colar lista</button>
-      </div>
+    <!-- Busca -->
+    <div id="drawerSearchWrap" class="drawer-section">
+      <input class="input" id="searchInput" type="search" placeholder="⌕ Buscar cliente, código ou telefone..." />
+    </div>
 
-      <div class="search-shell" id="searchShell">
-        <button class="search-toggle" id="btnSearchToggle" type="button" aria-expanded="false" aria-controls="searchInput">
-          <span>⌕</span><span>Buscar atendimento</span>
-        </button>
-        <input class="search-input" id="searchInput" type="search" placeholder="Buscar pasta / cliente..." aria-label="Buscar pasta ou cliente" />
-      </div>
-      <div class="sync-progress" id="syncProgress" aria-live="polite" hidden>
-        <div class="sync-progress-copy"><span id="syncProgressLabel">Sincronizando dados…</span><span id="syncProgressState">Em andamento</span></div>
-        <div class="sync-progress-track"><span></span></div>
-      </div>
-
-      <div class="tabs">
-        <button class="tab active" data-filter="pending">Pendentes</button>
-        <button class="tab" data-filter="done">Concluídos</button>
-        <button class="tab" data-filter="all">Todos</button>
+    <!-- Filtros -->
+    <div id="drawerFilterWrap" class="drawer-section">
+      <div class="pill-row">
+        <button class="pill active" data-filter="pending" type="button">Pendentes</button>
+        <button class="pill" data-filter="done" type="button">Concluídos</button>
+        <button class="pill" data-filter="all" type="button">Todos</button>
       </div>
     </div>
-  </header>
 
-  <main id="list"></main>
+    <!-- Ações -->
+    <div class="drawer-actions">
+      <button class="btn btn-lime" id="btnAdd" type="button">＋ Novo atendimento</button>
+      <button class="btn" id="btnSync" type="button">↻ Sincronizar</button>
+      <label class="btn" style="cursor:pointer;">
+        📁 Importar pasta
+        <input type="file" id="folderInput" webkitdirectory directory multiple hidden />
+      </label>
+      <button class="btn" id="btnPaste" type="button">📋 Colar lista</button>
+      <button class="btn btn-lilac" id="btnReports" type="button">📊 Relatórios</button>
+      <button class="btn btn-butter" id="btnSettings" type="button">⚙️ Ajustes</button>
+    </div>
+  </aside>
 
-  <section id="trelloView" class="trello-wrap" style="display:none;"></section>
+  <!-- Conteúdo principal em destaque total -->
+  <div class="page-shell">
+    <div class="quick-bar" id="quickBar">
+      <span class="quick-brand">TRABALHOS DO DIA</span>
+      <div class="quick-chips">
+        <button class="chip active" data-qfilter="pending" type="button">Pendentes <b id="chipPending">0</b></button>
+        <button class="chip chip-pink" data-qfilter="late" type="button">Atrasados <b id="chipLate">0</b></button>
+        <button class="chip chip-lime" data-qfilter="closed" type="button">Fechados <b id="chipClosed">0</b></button>
+        <button class="chip" data-qfilter="all" type="button">Todos</button>
+        <span class="chip-sep" aria-hidden="true"></span>
+        <button class="chip chip-art" data-svcfilter="art" type="button">Arte nova <b id="chipArt">0</b></button>
+        <button class="chip chip-alt" data-svcfilter="alt" type="button">Alteração <b id="chipAlt">0</b></button>
+        <button class="chip chip-base" data-svcfilter="base" type="button">Base <b id="chipBase">0</b></button>
+      </div>
+    </div>
+
+    <main id="list" class="cards-grid"></main>
+    <section id="trelloView" class="trello-wrap" style="display:none;"></section>
+  </div>
 
   <!-- Modal Adicionar -->
   <div class="modal-backdrop" id="modalAdd">
     <div class="modal">
-      <h2>Adicionar cliente / pasta</h2>
-      <label for="newFolderName">Nome da pasta</label>
-      <input type="text" id="newFolderName" placeholder="Ex: Joao Silva - f280255u... - 55849..." />
+      <div class="modal-head">
+        <h2>Novo atendimento</h2>
+        <button class="icon-close" type="button" onclick="closeModal('modalAdd')">✕</button>
+      </div>
+      <label for="newFolderName">Nome da pasta / cliente</label>
+      <input class="input" type="text" id="newFolderName" placeholder="Ex: Joao Silva - f280255u... - 55849..." />
       <div class="modal-actions">
-        <button class="btn" onclick="closeModal('modalAdd')">Cancelar</button>
-        <button class="btn btn-primary" id="confirmAdd">Salvar</button>
+        <button class="btn" type="button" onclick="closeModal('modalAdd')">Cancelar</button>
+        <button class="btn btn-lime" type="button" id="confirmAdd">Salvar</button>
       </div>
     </div>
   </div>
@@ -80,13 +125,16 @@
   <!-- Modal Colar Lista -->
   <div class="modal-backdrop" id="modalPaste">
     <div class="modal">
-      <h2>Colar vários nomes</h2>
+      <div class="modal-head">
+        <h2>Colar vários clientes</h2>
+        <button class="icon-close" type="button" onclick="closeModal('modalPaste')">✕</button>
+      </div>
       <label for="pasteArea">Um nome de pasta por linha</label>
-      <textarea id="pasteArea" placeholder="Cliente 1&#10;Cliente 2&#10;Cliente 3"></textarea>
-      <div class="hint">Nomes já existentes serão ignorados.</div>
+      <textarea class="input textarea" id="pasteArea" placeholder="Cliente 1&#10;Cliente 2&#10;Cliente 3"></textarea>
+      <div class="hint">Nomes já existentes serão ignorados automaticamente.</div>
       <div class="modal-actions">
-        <button class="btn" onclick="closeModal('modalPaste')">Cancelar</button>
-        <button class="btn btn-primary" id="confirmPaste">Adicionar todos</button>
+        <button class="btn" type="button" onclick="closeModal('modalPaste')">Cancelar</button>
+        <button class="btn btn-lime" type="button" id="confirmPaste">Adicionar todos</button>
       </div>
     </div>
   </div>
@@ -94,113 +142,109 @@
   <!-- Modal Relatórios -->
   <div class="modal-backdrop" id="modalReports">
     <div class="modal">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-        <h2 style="margin:0;">Relatórios</h2>
-        <button class="btn btn-ghost" style="padding:5px 10px;" onclick="closeModal('modalReports')">✕</button>
+      <div class="modal-head">
+        <h2>Relatórios</h2>
+        <button class="icon-close" type="button" onclick="closeModal('modalReports')">✕</button>
       </div>
 
-      <div class="tabs" id="reportTabs">
-        <button class="tab active" data-period="daily">Diário</button>
-        <button class="tab" data-period="weekly">Semanal</button>
-        <button class="tab" data-period="monthly">Mensal</button>
+      <div class="pill-row" id="reportTabs">
+        <button class="pill active" data-period="daily" type="button">Diário</button>
+        <button class="pill" data-period="weekly" type="button">Semanal</button>
+        <button class="pill" data-period="monthly" type="button">Mensal</button>
       </div>
 
-      <div class="report-kpis">
-        <div class="kpi-card">
-          <div class="kpi-value" id="kpiTotal">0</div>
-          <div class="kpi-label">Atendimentos</div>
+      <div class="mini-stats" style="margin-top:14px;">
+        <div class="mini-stat">
+          <strong id="kpiTotal">0</strong>
+          <span>Atendimentos</span>
         </div>
-        <div class="kpi-card">
-          <div class="kpi-value" id="kpiDone">0</div>
-          <div class="kpi-label">Concluídos</div>
+        <div class="mini-stat lilac">
+          <strong id="kpiDone">0</strong>
+          <span>Concluídos</span>
         </div>
-        <div class="kpi-card">
-          <div class="kpi-value accent" id="kpiClosed">0</div>
-          <div class="kpi-label">Fechados</div>
+        <div class="mini-stat pink">
+          <strong id="kpiClosed">0</strong>
+          <span>Fechados</span>
         </div>
-        <div class="kpi-card">
-          <div class="kpi-value accent" id="kpiRate">0%</div>
-          <div class="kpi-label">Taxa fechamento</div>
-        </div>
-      </div>
-
-      <div class="report-types">
-        <div class="type-pill svc-art">
-          <strong id="kpiArt">0</strong>Arte nova
-        </div>
-        <div class="type-pill svc-alt">
-          <strong id="kpiAlt">0</strong>Alteração
-        </div>
-        <div class="type-pill svc-base">
-          <strong id="kpiBase">0</strong>Base
+        <div class="mini-stat lime">
+          <strong id="kpiRate">0%</strong>
+          <span>Conversão</span>
         </div>
       </div>
 
-      <div class="hint" id="reportHint" style="margin-bottom:4px;">Toque na tag <b>Fechado</b> para marcar/desmarcar pedidos do período:</div>
+      <div class="type-strip">
+        <div class="type-box svc-art"><strong id="kpiArt">0</strong>Arte nova</div>
+        <div class="type-box svc-alt"><strong id="kpiAlt">0</strong>Alteração</div>
+        <div class="type-box svc-base"><strong id="kpiBase">0</strong>Base</div>
+      </div>
+
+      <div class="hint">Toque em <b>Fechado</b> para marcar/desmarcar pedidos do período:</div>
       <div class="report-list" id="reportList"></div>
     </div>
   </div>
 
-  <!-- Modal Configurações de Texto -->
+  <!-- Modal Ajustes -->
   <div class="modal-backdrop" id="modalSettings">
     <div class="modal">
-      <h2>Formato do texto gerado</h2>
-      <label for="templateInput">Modelo da mensagem</label>
-      <input type="text" id="templateInput" />
-      <div class="hint">Use <b>{servico}</b> e <b>{pasta}</b>. Ex: <code>{servico} - {pasta}</code></div>
-
-      <label for="labelArt">Texto para "Arte nova"</label>
-      <input type="text" id="labelArt" />
-
-      <label for="labelAlt">Texto para "Alteração"</label>
-      <input type="text" id="labelAlt" />
-
-      <label for="labelBase">Texto para "Base"</label>
-      <input type="text" id="labelBase" />
-
-      <hr style="border:none;border-top:1px solid #e5e7eb;margin:16px 0 12px;" />
-      <h2 style="margin:0 0 6px;font-size:1rem;">☁️ Sincronização Online (Supabase)</h2>
-      <div class="hint" style="margin-bottom:8px;">Opcional: cole a URL e a chave <b>anon/publishable</b> do seu projeto Supabase para sincronizar no GitHub Pages entre PC e celular. Ficam salvas só neste navegador (nunca vão para o código).</div>
-
-      <label for="supaUrl">Supabase URL</label>
-      <input type="text" id="supaUrl" placeholder="https://seu-projeto.supabase.co" />
-
-      <label for="supaKey">Supabase Anon / Publishable Key</label>
-      <input type="text" id="supaKey" placeholder="eyJ... ou sb_publishable_..." />
-
-      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
-        <button class="btn" type="button" id="btnTestSupa">🔄 Testar e sincronizar</button>
-        <button class="btn btn-danger-outline" type="button" id="btnClearSupa">Desconectar</button>
+      <div class="modal-head">
+        <h2>Ajustes e Integrações</h2>
+        <button class="icon-close" type="button" onclick="closeModal('modalSettings')">✕</button>
       </div>
 
-      <hr style="border:none;border-top:1px solid #e5e7eb;margin:16px 0 12px;" />
-      <h2 style="margin:0 0 6px;font-size:1rem;">📋 Integração Trello</h2>
-      <div class="hint" style="margin-bottom:8px;">Listas usadas: <b>SETOR INICIAL</b>, <b>FICHA / BASE</b> e <b>TESTE</b>. As chaves ficam salvas só neste navegador.</div>
+      <h3 class="section-label">Formato do texto</h3>
+      <label for="templateInput">Modelo da mensagem</label>
+      <input class="input" type="text" id="templateInput" />
+      <div class="hint">Use <b>{servico}</b> e <b>{pasta}</b>. Ex: <code>{servico} - {pasta}</code></div>
 
-      <label for="trelloKey">Trello API Key</label>
-      <input type="text" id="trelloKey" placeholder="Cole sua API Key do Trello" />
+      <div class="grid-3">
+        <div>
+          <label for="labelArt">Arte nova</label>
+          <input class="input" type="text" id="labelArt" />
+        </div>
+        <div>
+          <label for="labelAlt">Alteração</label>
+          <input class="input" type="text" id="labelAlt" />
+        </div>
+        <div>
+          <label for="labelBase">Base</label>
+          <input class="input" type="text" id="labelBase" />
+        </div>
+      </div>
 
-      <label for="trelloToken">Trello Token</label>
-      <input type="text" id="trelloToken" placeholder="Cole seu Token do Trello" />
+      <hr class="divider" />
+      <h3 class="section-label">☁️ Supabase (Online)</h3>
+      <label for="supaUrl">Supabase URL</label>
+      <input class="input" type="text" id="supaUrl" placeholder="https://seu-projeto.supabase.co" />
+      <label for="supaKey">Publishable / Anon Key</label>
+      <input class="input" type="text" id="supaKey" placeholder="sb_publishable_... ou eyJ..." />
+      <div class="inline-actions">
+        <button class="btn btn-lime" type="button" id="btnTestSupa">🔄 Testar e sincronizar</button>
+        <button class="btn btn-danger" type="button" id="btnClearSupa">Desconectar</button>
+      </div>
 
-      <label for="trelloBoard">Link ou ID do Quadro (Board)</label>
-      <input type="text" id="trelloBoard" placeholder="https://trello.com/b/XXXXXXXX/nome-do-quadro" />
-
-      <label style="display:flex;align-items:center;gap:8px;margin-top:10px;color:#111827;">
+      <hr class="divider" />
+      <h3 class="section-label">📋 Trello</h3>
+      <div class="hint">Lista: <b>SETOR INICIAL - FICHA / BASE - TESTE</b> • Tag destaque: <b>BASE</b></div>
+      <label for="trelloKey">API Key</label>
+      <input class="input" type="text" id="trelloKey" placeholder="Chave de API (32 caracteres)" />
+      <label for="trelloToken">Token</label>
+      <input class="input" type="text" id="trelloToken" placeholder="Token do Trello" />
+      <label for="trelloBoard">ID ou Link do Quadro</label>
+      <input class="input" type="text" id="trelloBoard" placeholder="8mai2J5O" />
+      <label class="check-row">
         <input type="checkbox" id="trelloAutoCreate" />
         Criar card em <b>SETOR INICIAL</b> ao adicionar atendimento
       </label>
-
-      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
-        <button class="btn" type="button" id="btnTestTrello">🔄 Testar e carregar Trello</button>
-        <button class="btn btn-danger-outline" type="button" id="btnClearTrello">Desconectar</button>
+      <div class="inline-actions">
+        <button class="btn btn-lilac" type="button" id="btnTestTrello">🔄 Testar Trello</button>
+        <button class="btn btn-danger" type="button" id="btnClearTrello">Desconectar</button>
       </div>
 
-      <div class="modal-actions" style="justify-content:space-between;">
-        <button class="btn btn-danger-outline" id="btnResetDefaults">Restaurar padrão</button>
-        <div style="display:flex; gap:8px;">
-          <button class="btn" onclick="closeModal('modalSettings')">Cancelar</button>
-          <button class="btn btn-primary" id="saveSettingsBtn">Salvar</button>
+      <div class="modal-actions" style="justify-content:space-between;margin-top:18px;">
+        <button class="btn btn-danger" type="button" id="btnResetDefaults">Restaurar textos</button>
+        <div style="display:flex;gap:8px;">
+          <button class="btn" type="button" onclick="closeModal('modalSettings')">Fechar</button>
+          <button class="btn btn-lime" type="button" id="saveSettingsBtn">Salvar</button>
         </div>
       </div>
     </div>
@@ -208,7 +252,30 @@
 
   <div class="toast" id="toast"></div>
 
+  <!-- Modo Foco (Cronômetro 1h20) -->
+  <div class="focus-overlay" id="focusOverlay" aria-hidden="true">
+    <div class="focus-card">
+      <div class="focus-top">
+        <span class="focus-eyebrow">⏱ MODO FOCO • 1H20</span>
+        <button class="icon-close" type="button" id="btnFocusExit" title="Sair do foco (mantém rodando)">✕</button>
+      </div>
+      <div class="focus-client" id="focusClientName">Cliente</div>
+      <div class="focus-sub" id="focusClientSub"></div>
+
+      <div class="focus-timer" id="focusTimerDisplay">01:20:00</div>
+      <div class="focus-progress">
+        <div class="focus-progress-fill" id="focusProgressFill"></div>
+      </div>
+
+      <div class="focus-actions">
+        <button class="btn btn-lime" type="button" id="btnFocusToggle">⏸ Pausar</button>
+        <button class="btn" type="button" id="btnFocusReset">↺ Resetar</button>
+        <button class="btn btn-lilac" type="button" id="btnFocusDone">✓ Concluir</button>
+      </div>
+      <button class="btn btn-danger" type="button" id="btnFocusStop" style="width:100%;margin-top:8px;">■ Encerrar cronômetro</button>
+    </div>
+  </div>
+
   <script src="app.js"></script>
-  <script src="enhancements.js"></script>
 </body>
 </html>
